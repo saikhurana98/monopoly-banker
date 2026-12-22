@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="../">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=contain">
+<meta name="theme-color" content="#edf6fb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Banker">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="An independent banker for MONOPOLY game nights. Track payments and link players to NFC cards on one phone.">
+<title>Banker for iPhone · World Edition</title>
+<link rel="manifest" href="iphone/manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/banker-180.png">
+<link rel="icon" href="assets/banker-192.png">
+<link rel="preload" href="assets/sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script defer src="assets/icons.js"></script>
+<script defer src="assets/sounds.js"></script>
+<link rel="stylesheet" href="iphone/phone.css">
+<script defer src="iphone/qr.js"></script>
+<script defer src="iphone/phone.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+<button data-act="bank" class="brand" aria-label="Monopoly Banker home"><span>MONOPOLY</span><small>HERE &amp; NOW : THE WORLD EDITION</small></button>
+<button class="new" data-act="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> New game</button>
+</header>
+<main><noscript>Enable JavaScript to open the Bank.</noscript></main>
+<nav aria-label="Main"></nav>
+<dialog aria-labelledby="heading"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

@@ -1,8 +1,18 @@
 # MONOPOLY Banker
 
-[Open the app](https://saikhurana98.github.io/monopoly-banker/) · [Explore the design system](https://saikhurana98.github.io/monopoly-banker/design-system.html) · [Hasbro manual](https://instructions.hasbro.com/api/download/01612_en-us_monopoly-here-now-world-edition.pdf)
+[Banker for iPhone](https://saikhurana98.github.io/monopoly-banker/iphone/) · [Open the app](https://saikhurana98.github.io/monopoly-banker/) · [Explore the design system](https://saikhurana98.github.io/monopoly-banker/design-system.html) · [Hasbro manual](https://instructions.hasbro.com/api/download/01612_en-us_monopoly-here-now-world-edition.pdf)
 
 Independent, single-device cashier for the Here & Now World Edition. Two to six players share a banker phone. Start with $15M per player and collect $2M for passing GO. Payments range from $10K to $20M. K means thousands and M means millions.
+
+## iPhone
+
+Open [Banker for iPhone](https://saikhurana98.github.io/monopoly-banker/iphone/) in Safari. Choose Share → Add to Home Screen → Open as Web App → Add. Launch it while connected once and check Settings for offline readiness. Start your game inside the installed app. Safari, other devices and the installed app can have different saved games.
+
+- In Cards, select **Show player QR cards** and print or screenshot the codes. Use **Scan player QR** to open an account or the scan icons in a transfer to select a player. Camera frames are processed locally. A code selects only a player in the current roster.
+- For NFC, use Safari throughout the game. In Cards, select a player, then Apple Shortcuts NFC setup. Create a personal NFC automation for a compatible tag that opens the generated player link in the same Safari profile. This depends on iOS recognizing the tag. It does not provide Android-style continuous reading in the web app.
+- For details, see [Apple’s web app instructions](https://support.apple.com/guide/iphone/iphea86e5236/ios) and [Shortcuts NFC triggers](https://support.apple.com/guide/shortcuts/apde31e9638b/ios).
+
+The QR bundle uses jsQR and qrcode-generator. See [licenses](iphone/licenses.txt).
 
 ## Start a session
 
