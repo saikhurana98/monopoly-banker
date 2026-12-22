@@ -1,10 +1,11 @@
 'use strict';
 // All monetary values are integer dollars. Each save replaces the full ledger.
+const native = window.BankerReader;
 const $ = s => document.querySelector(s);
 const box = $('dialog'), key = 'monopoly-banker:world-v1';
 const tokens = ['Top Hat','Race Car','Scottie','Rubber Duck','Cat','Ship','Penguin','T-Rex'];
 const colors = ['#ec2534','#197ad3','#04a461','#ffbe16','#a74aae','#f67c32','#48c5ed','#303980'];
-const uid = () => crypto.randomUUID();
+const uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
 const player = (t,bal) => ({id:uid(),t,name:tokens[t],bal,card:null});
 function game(n=4,start=15000000,go=2000000,keep=[]){
   const players=keep.slice(0,n).map(p=>({...p,bal:start}));
@@ -36,7 +37,10 @@ function toast(msg){
   clearTimeout(toastTimer); $('#toast').textContent=msg;
   toastTimer=setTimeout(()=>$('#toast').textContent='',3200);
 }
-function stopScan(){reader?.abort();reader=null}
+function stopScan(){
+  reader?.abort(); reader=null;
+  if(native){window.bankerTap=null; native.stop()}
+}
 function closeBox(){stopScan();box.close();box.innerHTML=''}
 function sheet(title,html){
   stopScan();
@@ -63,7 +67,7 @@ window.addEventListener('storage',e=>{if(e.key===key)sync()});
 window.addEventListener('pageshow',sync);
 function save(change,msg){
   if(sync())return;
-  const next=structuredClone(state);
+  const next=JSON.parse(JSON.stringify(state));
   change(next);
   try{
     if(stored===undefined)throw Error();
@@ -92,14 +96,15 @@ function dashboard(){
 }
 function cards(){
   return `<h1>Bank cards</h1><p>Link one card to each player. Scan a linked card to check a balance or make a payment.</p><div class="panel">${state.players.map(p=>`<button class="line" data-act="card" data-id="${p.id}">${token(p.t)}<span class="grow">${esc(p.name)}<small>${p.card?cardType(p.card)+' linked':'Link a card'}</small></span><span class="signal ${p.card?'linked':''}">${icon('tap')}</span>${icon('chevron-right',18)}</button>`).join('')}</div><button class="primary" data-act="scan">${icon('scan-line')} Scan card</button>
-  <button class="text centered" data-act="help">${icon('circle-help',17)} Which cards work?</button>`;
+  <button class="secondary" data-act="importCards">Paste card setup link</button><button class="text centered" data-act="help">${icon('circle-help',17)} Which cards work?</button>
+  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.0/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
 }
 function settings(){
  return `<h1>Settings</h1><h3>Here &amp; Now · World Edition</h3>
  <div class="panel"><div class="line"><span class="grow">Starting balance</span>${money(state.start)}</div><div class="line"><span class="grow">Passing GO</span>${money(state.go)}</div>${linkButton('new','New game','','plus')}</div>
  <h3>On this phone</h3><div class="panel">
  <div class="line">${icon(ready?'circle-check':'wifi-off')}<span id="offline">${offlineText()}</span></div>
- ${linkButton('install','Install app','','download')}${linkButton('help','Card guide','','credit-card')}
+ ${native?'':linkButton('install','Install app','','download')}${linkButton('help','Card guide','','credit-card')}
  <a class="line" target="_blank" rel="noopener" href="https://instructions.hasbro.com/api/download/01612_en-us_monopoly-here-now-world-edition.pdf"><span class="grow">Hasbro instructions (PDF)</span>${icon('arrow-up-right',18)}</a></div>
  <p>Balances, history and card IDs stay in this browser. Clearing site data removes the game. Use one banker device.</p>
  <p class="fine">Independent companion for MONOPOLY Here &amp; Now: The World Edition. MONOPOLY is a trademark of Hasbro. This app is unaffiliated with Hasbro.</p>`;
@@ -212,7 +217,12 @@ function undo(){
 const base=new URL('./',location.href).href;
 const cardType=c=>({url:'NFC link',nfc:'NFC card',id:'Reader ID'})[c.split(':')[0]];
 const link=c=>base+'#card='+c.slice(4);
-const cardOwner=c=>state.players.find(p=>p.card===c);
+function canonical(c){
+  if(!c||c.startsWith('url:'))return c;
+  const hex=c.slice(c.indexOf(':')+1).toUpperCase().replace(/^0X/,'').replace(/[ :.-]/g,'');
+  return /^(?:[0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/.test(hex)?'nfc:'+hex:c;
+}
+const cardOwner=c=>state.players.find(p=>p.card&&canonical(p.card)===canonical(c));
 function card(p){
   sheet('Bank card',`<div class="line">${token(p.t)}<strong class="grow">${esc(p.name)}</strong>${p.card?cardType(p.card):'Unlinked'}</div>
   ${p.card?`<p>Linked · ending in ${esc(p.card.slice(-4))}</p>${p.card.startsWith('url:')?linkInfo(p.card):''}
@@ -229,8 +239,9 @@ function card(p){
       try{await navigator.clipboard.writeText(link(p.card));copy.textContent='Copied'}catch{$('#url').select();error('Select and copy this link.')}
     };
   }else{
+    if(native){$('#make').remove();box.querySelector('p').remove()}
     $('#pair').onclick=()=>readCard(p,null,()=>card(p));
-    $('#make').onclick=()=>{assign(p,'url:'+uid());if(find(p.id).card)card(find(p.id))};
+    if(!native)$('#make').onclick=()=>{assign(p,'url:'+uid());if(find(p.id).card)card(find(p.id))};
   }
 }
 function linkInfo(c){
@@ -250,9 +261,9 @@ function fromTag(event){
   return event.serialNumber?'nfc:'+event.serialNumber.toUpperCase().replace(/[:-]/g,''):null;
 }
 function readCard(target,onRead=showPlayer,back=closeBox){
-  const nfc='NDEFReader' in window;
+  const nfc=!!native||'NDEFReader' in window;
   sheet(target?'Link to '+esc(target.name):'Scan card',`<div class="reader">${icon('tap',52)}<strong id="status">${nfc?'Starting NFC…':'Use a reader or type the ID'}</strong></div>
-  <p>${nfc?'Hold a compatible NFC card against the back of your phone.':'Direct NFC needs Chrome on Android. For iPhone, create an NFC link under Cards.'}</p>
+  <p>${native?'Hold an NFC-A card against the back of the phone. Only the card ID is read.':nfc?'Hold an NDEF card against the phone. For ISO-DEP cards without NDEF, use the Android reader app or enter the serial number below.':'Direct NFC needs Chrome on Android. For iPhone, create an NFC link under Cards.'}</p>
   <label>RFID reader or manual ID<input id="code" placeholder="Card ID" maxlength="96" autocomplete="off" autocapitalize="off"></label><button class="primary" id="use">${target?'Link card':'Find player'}</button>
   <button class="text centered" id="back">Cancel</button>`);
   $('#back').onclick=back;
@@ -266,16 +277,35 @@ function readCard(target,onRead=showPlayer,back=closeBox){
   $('#use').onclick=()=>{
     const value=$('#code').value.trim().toUpperCase();
     if(!value)return error('Scan or enter a card ID first.');
-    accept('id:'+value);
+    accept(canonical('id:'+value));
   };
   $('#code').onkeydown=e=>{if(e.key==='Enter'){$('#use').click();e.preventDefault()}};
+  if(native){
+    let first=null;
+    const nonce=uid();
+    window.bankerTap=(stamp,hex)=>{
+      if(stamp!==nonce||!box.open)return;
+      if(!hex)return error('No card ID. Try another card.');
+      const c='nfc:'+hex;
+      if(target&&!cardOwner(c)){
+        if(!first){first=c;$('#status').textContent='Lift the card, then tap it again';return}
+        if(first!==c){
+          first=null;$('#status').textContent='Try the same card twice';
+          return error('Card IDs differed. Cards that change ID cannot be linked reliably.');
+        }
+      }
+      accept(c);
+    };
+    $('#status').textContent=native.start(nonce);
+    return;
+  }
   if(!nfc){if(matchMedia('(pointer:fine)').matches)$('#code').focus();return}
   const ctrl=reader=new AbortController();
   (async()=>{
     try{
       const device=new NDEFReader();
       device.onreading=e=>{if(!ctrl.signal.aborted)accept(fromTag(e))};
-      device.onreadingerror=()=>{if(!ctrl.signal.aborted)error('Could not read the card. Try an NDEF-compatible tag.')};
+      device.onreadingerror=()=>{if(!ctrl.signal.aborted)error('For ISO-DEP cards without NDEF, use the Android edition or type the serial number.')};
       await device.scan({signal:ctrl.signal});
       if(!ctrl.signal.aborted)$('#status').textContent='Ready to scan';
     }catch(e){
@@ -283,7 +313,29 @@ function readCard(target,onRead=showPlayer,back=closeBox){
     }
   })();
 }
-function openTag(){
+function importCards(){
+  sheet('Pair cards',`<p>Paste a private setup link or a comma-separated list of card serial numbers in player order.</p><input aria-label="Card list" id="list" autocomplete="off" placeholder="Paste link or serial numbers"><button id="review" class="primary">Review cards</button>`);
+  $('#review').onclick=()=>{
+    const val=$('#list').value.trim();
+    openTag(val.includes('#pair=')?'#pair='+val.split('#pair=').pop():'#pair='+val.replace(/[ :\-]/g,'').replace(/,/g,'.'));
+  };
+}
+function openTag(input){
+ const hash=typeof input==='string'?input:location.hash;
+ if(hash.startsWith('#pair=')){
+   const ids=hash.slice(6).toUpperCase().split('.');
+   if(typeof input!=='string')window.history.replaceState(null,'',location.pathname);
+   if(ids.length>6||new Set(ids).size!==ids.length||!ids.every(id=>/^(?:[A-F0-9]{8}|[A-F0-9]{14}|[A-F0-9]{20})$/.test(id)))return error('Enter up to six unique card IDs of 4, 7 or 10 bytes.');
+   if(state.players.slice(0,ids.length).some((p,i)=>p.card&&canonical(p.card)!=='nfc:'+ids[i])||ids.some((v,i)=>cardOwner('nfc:'+v)&&cardOwner('nfc:'+v)!==state.players[i]))return error('Existing links protected. Unlink those players first.');
+   const roster=state.players.slice();
+   while(roster.length<ids.length){
+     const t=tokens.findIndex((_,i)=>!roster.some(a=>a.t===i));
+     roster.push(player(t,state.start));
+   }
+   sheet('Pair cards?',`<p>${roster.length>state.players.length?'New players start at '+money(state.start)+'. ':''}Review the player order. This saves card IDs on this device. It does not change balances or write to cards.</p><div class="panel">${ids.map((v,i)=>`<div class="line">${token(roster[i].t)}<b class="grow">${esc(roster[i].name)}</b>…${v.slice(-4)}</div>`).join('')}</div><button class="primary" id="pairList">Pair ${ids.length} cards</button>`);
+   $('#pairList').onclick=()=>{screen='cards';save(s=>{s.players=JSON.parse(JSON.stringify(roster));ids.forEach((v,i)=>s.players[i].card='nfc:'+v)},'Cards paired')};
+   return;
+ }
  if(!location.hash.startsWith('#card='))return;
  const p=cardOwner('url:'+location.hash.slice(6));
  window.history.replaceState(null,'',location.pathname);
@@ -291,10 +343,11 @@ function openTag(){
 }
 window.addEventListener('hashchange',openTag);
 function help(){
- sheet('Card guide',`<h3>Android</h3><p>Enable NFC and open this app in Chrome. In Cards, choose a player and scan a dedicated NDEF tag with a stable serial number. Use Scan to recall the player. Direct scans don’t write to the tag.</p><h3>iPhone</h3><p>Keep the game in Safari. In Cards, choose a player and create a link. Use an NFC writer app to write that URL to a blank tag. Tap the tag and open the notification in the same browser. Home Screen apps may have separate storage.</p><h3>External RFID reader</h3><p>Use a keyboard-style USB or Bluetooth reader. Focus Card ID and scan, or enter a unique code manually. Use the same input method each time.</p><p>Use game tags only. IDs and links identify players and can be copied. They do not authenticate payments. Original game cards may lack NFC.</p>`);
+ sheet('Card guide',`<h3>Android reader app</h3><p>For ISO-DEP and MIFARE Classic cards with NFC-A, use the offline Android edition. Choose a player, then tap the same card twice, lifting it between reads. If the ID changes each time, use a stable tag or a fixed manual code. Browser and installed Android edition save separate games.</p><h3>Android browser</h3><p>Enable NFC and open this app in Chrome. In Cards, choose a player and scan a dedicated NDEF tag with a stable serial number. Use Scan to recall the player. Direct scans don’t write to the tag.</p><h3>iPhone</h3><p>Keep the game in Safari. In Cards, choose a player and create a link. Use an NFC writer app to write that URL to a blank tag. Tap the tag and open the notification in the same browser. Home Screen apps may have separate storage.</p><h3>External RFID reader</h3><p>Use a keyboard-style USB or Bluetooth reader. Focus Card ID and scan, or enter a unique code manually. Use the same input method each time.</p><p>Use game tags only. IDs and links identify players and can be copied. They do not authenticate payments. Original game cards may lack NFC.</p>`);
 }
 function offlineText(){return ready?'Ready for offline play':'Offline files not ready · connect to finish'}
-if('serviceWorker' in navigator){
+if(native)ready=true;
+else if('serviceWorker' in navigator){
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{
   ready=true;if($('#offline'))$('#offline').textContent=offlineText();
  }).catch(()=>toast('Offline setup failed. Reconnect and reload.'));
@@ -309,7 +362,8 @@ document.addEventListener('click',e=>{
  const {act,id}=b.dataset,p=find(id);
  if(['bank','cards','history','settings'].includes(act)){closeBox();screen=act;render();window.scrollTo(0,0)}
  else if(ops[act])transact(act,p);
- else ({close:closeBox,add:()=>editPlayer(),edit:()=>editPlayer(p),player:()=>showPlayer(p),new:newGame,undo,card:()=>card(p),scan:()=>readCard(),help,install})[act]?.();
+ else ({close:closeBox,add:()=>editPlayer(),edit:()=>editPlayer(p),player:()=>showPlayer(p),new:newGame,undo,card:()=>card(p),scan:()=>readCard(),help,install,importCards})[act]?.();
 });
+if(native)document.querySelector('.new').title='Offline Android edition';
 render();openTag();
 

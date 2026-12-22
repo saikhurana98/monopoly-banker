@@ -26,3 +26,11 @@ Serve this folder on localhost with `python3 -m http.server 8000`. Use HTTPS on 
 
 The interface uses original illustrations and a typographic interpretation of the manual. MONOPOLY is a trademark of Hasbro. This companion is independent and is neither sponsored nor endorsed by Hasbro. Font and Lucide icon licenses are in [assets/licenses.txt](assets/licenses.txt).
 
+
+## Android reader edition
+
+[Banker NFC for Android](https://github.com/saikhurana98/monopoly-banker/releases/download/v1.0/Banker.apk) bundles this interface for offline use. It requests NFC only. It reads the NFC-A discovery ID using Android reader mode with NDEF checks disabled. No sector, payment application or protected data is accessed. This supports stable IDs on cards such as ISO-DEP over NFC-A and MIFARE Classic. Lift and tap the card twice to pair. Changing identifiers are unsuitable for reliable mapping.
+
+The Android app has separate storage from the browser. In either edition you can use Cards → Paste card setup link to import a private setup link or a list of comma-separated hex IDs. Review the order and confirm the pairings. A setup link contains card IDs in its fragment. Keep it private. It does not contain player names or balances.
+
+To build the Android version, use JDK 17, Android build tools 35 and platform 35. Put build tools on PATH. Set ANDROID_JAR to the absolute path to android.jar, BANKER_KEYSTORE to your own signing keystore and BANKER_PASS to its password, then run `bash android/build.sh /absolute/path/to/Banker.apk`. Use a current Android System WebView.

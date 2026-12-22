@@ -1,0 +1,108 @@
+package io.github.saikhurana98.banker;
+
+import android.app.Activity;
+import android.nfc.NfcAdapter;
+import android.os.Bundle;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.webkit.*;
+import android.content.Intent;
+import android.net.Uri;
+import java.io.*;
+import java.util.Locale;
+
+public final class Banker extends Activity {
+    private static final String ROOT="https://appassets.androidplatform.net/";
+    private WebView web;
+    private NfcAdapter adapter;
+    private boolean resumed=false;
+    private String active;
+
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        adapter=NfcAdapter.getDefaultAdapter(this);
+        web=new WebView(this);
+        setContentView(web);
+        if(Build.VERSION.SDK_INT>=35) {
+            web.setOnApplyWindowInsetsListener((v,w)->{
+                android.graphics.Insets b=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                v.setPadding(b.left,b.top,b.right,b.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        WebSettings config=web.getSettings();
+        config.setJavaScriptEnabled(true);
+        config.setDomStorageEnabled(true);
+        config.setAllowFileAccess(false);
+        config.setAllowContentAccess(false);
+        config.setBlockNetworkLoads(true);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req){
+                Uri uri=req.getUrl();
+                if(req.isForMainFrame() && "https".equals(uri.getScheme()) &&
+                   "instructions.hasbro.com".equals(uri.getHost())){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
+                    catch(android.content.ActivityNotFoundException ignored){}
+                }
+                return true;
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req){
+                String url=req.getUrl().toString();
+                if(url.startsWith(ROOT)){
+                    String path=req.getUrl().getPath().substring(1);
+                    if(path.matches("(assets/)?[a-zA-Z0-9_-]+[.][a-zA-Z0-9]+")) {
+                        String ext=path.substring(path.lastIndexOf('.')+1);
+                        String mime;
+                        switch(ext){
+                            case "html": mime="text/html";break;
+                            case "js": mime="text/javascript";break;
+                            case "css": mime="text/css";break;
+                            case "woff2": mime="font/woff2";break;
+                            case "webmanifest": mime="application/manifest+json";break;
+                            default: mime="image/"+ext;
+                        }
+                        try{return new WebResourceResponse(mime,mime.startsWith("text/")?"UTF-8":null,getAssets().open(path));}
+                        catch(IOException ignored){}
+                    }
+                }
+                return new WebResourceResponse("text/plain","UTF-8",null);
+            }
+        });
+        web.addJavascriptInterface(new Reader(),"BankerReader");
+        web.loadUrl(ROOT+"index.html");
+    }
+    public final class Reader {
+        @JavascriptInterface public String start(String id) {
+            if(!id.matches("[0-9a-f-]{36}"))return "Reopen Scan";
+            if(adapter==null)return "NFC unavailable on this phone";
+            if(!adapter.isEnabled())return "Enable NFC, then reopen Scan";
+            runOnUiThread(()->{active=id;enable();});
+            return "Ready to scan";
+        }
+        @JavascriptInterface public void stop(){
+            runOnUiThread(()->{active=null;disable();});
+        }
+    }
+    private void enable(){
+        final String session=active;
+        if(adapter==null||!resumed||session==null)return;
+        int flags=NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK;
+        adapter.enableReaderMode(this,tag->{
+            byte[] bytes=tag.getId();
+            StringBuilder hex=new StringBuilder();
+            if(bytes!=null)for(byte b:bytes)hex.append(String.format(Locale.ROOT,"%02X",b & 255));
+            runOnUiThread(()->{
+                if(resumed&&session.equals(active))
+                    web.evaluateJavascript("window.bankerTap && window.bankerTap('"+session+"','"+hex+"')",null);
+            });
+        },flags,null);
+    }
+    private void disable(){if(adapter!=null&&resumed)adapter.disableReaderMode(this);}
+    @Override protected void onResume(){super.onResume();resumed=true;enable();}
+    @Override protected void onPause(){disable();resumed=false;super.onPause();}
+    @Override public void onBackPressed(){
+        web.evaluateJavascript("(()=>{if(document.querySelector('dialog').open){closeBox();return true}if(!document.querySelector('main.bank')){document.querySelector('nav .bank').click();return true}return false})()",
+          result->{if(!"true".equals(result))moveTaskToBack(true);});
+    }
+    @Override protected void onDestroy(){web.destroy();super.onDestroy();}
+}
