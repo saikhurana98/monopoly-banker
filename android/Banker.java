@@ -2,6 +2,10 @@ package io.github.saikhurana98.banker;
 
 import android.app.Activity;
 import android.nfc.NfcAdapter;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
+import android.content.res.AssetFileDescriptor;
+import java.util.HashMap;
 import android.os.Bundle;
 import android.os.Build;
 import android.view.WindowInsets;
@@ -16,6 +20,8 @@ import java.util.Locale;
 public final class Banker extends Activity {
     private static final String ROOT="https://appassets.androidplatform.net/";
     private WebView web;
+    private SoundPool effects;
+    private final HashMap<String,Integer> sounds=new HashMap<>();
     private NfcAdapter adapter;
     private boolean resumed=false;
     private String active;
@@ -27,6 +33,15 @@ public final class Banker extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         adapter=NfcAdapter.getDefaultAdapter(this);
+        AudioAttributes attrs=new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+        effects=new SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attrs).build();
+        for(String name:new String[]{"card","key","link","receive","pay","transfer","go","undo","error","reset"}){
+            try(AssetFileDescriptor file=getAssets().openFd("assets/"+name+".wav")){
+                sounds.put(name,effects.load(file,1));
+            }catch(IOException ignored){}
+        }
         web=new WebView(this);
         // Keep the entire browser surface inside the usable display. Padding
         // a WebView itself does not reliably move its HTML viewport.
@@ -94,6 +109,14 @@ public final class Banker extends Activity {
         web.loadUrl(ROOT+"index.html");
     }
     public final class Reader {
+        @JavascriptInterface public void sound(String name,int level) {
+            runOnUiThread(()->{
+                Integer id=sounds.get(name);
+                if(!resumed||id==null||effects==null)return;
+                float gain=Math.min(100,Math.max(0,level))/100f;
+                effects.play(id,gain,gain,1,0,1f);
+            });
+        }
         @JavascriptInterface public String start(String id) {
             if(!id.matches("[0-9a-f-]{36}"))return "Reopen Scan";
             if(adapter==null)return "NFC unavailable";
@@ -110,7 +133,8 @@ public final class Banker extends Activity {
         if(!adapter.isEnabled()){status(false);return;}
         final int current=++generation;
         try {
-            int flags=NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK;
+            int flags=NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
+                    |NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS;
             adapter.enableReaderMode(this,tag->{
                 byte[] bytes=tag.getId();
                 StringBuilder hex=new StringBuilder();
@@ -145,5 +169,5 @@ public final class Banker extends Activity {
         web.evaluateJavascript("(()=>{if(document.querySelector('dialog').open){closeBox();return true}if(!document.querySelector('main.bank')){document.querySelector('nav .bank').click();return true}return false})()",
           result->{if(!"true".equals(result))moveTaskToBack(true);});
     }
-    @Override protected void onDestroy(){web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){web.destroy();effects.release();effects=null;super.onDestroy();}
 }

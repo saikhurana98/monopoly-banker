@@ -225,3 +225,12 @@ dialog:has(#confirm) select{font-weight:750}
  .bank .name{font-size:13px}
  .hero{aspect-ratio:3.04}
 }
+.audioPanel{padding:0 14px}
+.soundLevel{display:flex;align-items:center;gap:12px;margin:8px 0}
+.soundLevel button{border-radius:12px;padding:0 12px;background:#e0efff;color:var(--blue);min-height:46px}
+#volume{appearance:auto;accent-color:var(--blue);height:45px;padding:0;flex:1}
+#level{width:48px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.audioPanel summary{padding:15px 0;cursor:pointer;color:var(--blue);font-weight:700;border-top:1px solid var(--line)}
+.clips{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 0 15px}
+.clips button{font-size:15px;min-height:50px;border-radius:12px;background:var(--paper)}
+.clips span{color:var(--blue);font-size:11px}

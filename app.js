@@ -61,6 +61,7 @@ function sheet(title,html){
 box.oncancel=e=>{e.preventDefault();closeBox()};
 box.onclick=e=>{const r=box.getBoundingClientRect(); if(e.target===box && (e.clientY<r.top||e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom))closeBox()};
 function error(msg){
+  soundFX.play('error');
   if(!box.open)return toast(msg);
   $('#error').textContent=msg;
   $('#error').scrollIntoView({block:'nearest'});
@@ -75,7 +76,7 @@ function sync(){
 }
 window.addEventListener('storage',e=>{if(e.key===key)sync()});
 window.addEventListener('pageshow',sync);
-function save(change,msg){
+function save(change,msg,cue){
   if(sync())return;
   const next=JSON.parse(JSON.stringify(state));
   change(next);
@@ -85,7 +86,7 @@ function save(change,msg){
     localStorage.setItem(key,raw);
     stored=raw; state=next;
   }catch{return error('Unable to save. Enable browser storage and check available space.')}
-  paused=null;closeBox();render();toast(msg);return true;
+  paused=null;closeBox();render();toast(msg);if(cue)soundFX.play(cue);return true;
 }
 const actionBar=(id='')=>`<div class="actions">${Object.entries(ops).map(([type,[label,,symbol]])=>`<button data-act="${type}" data-id="${id}"><span class="symbol ${type}">${symbol}</span>${label}</button>`).join('')}</div>`;
 function listings(limit){
@@ -107,12 +108,12 @@ function dashboard(){
 function cards(){
   return `<h1>Bank cards</h1><p>Link one card to each player. Tap a linked card anytime to open its account.</p><div class="panel">${state.players.map(p=>`<button class="line" data-act="card" data-id="${p.id}">${token(p.t)}<span class="grow">${esc(p.name)}<small>${p.card?cardType(p.card)+' linked':'Link a card'}</small></span><span class="signal ${p.card?'linked':''}">${icon('tap')}</span>${icon('chevron-right',18)}</button>`).join('')}</div><button class="primary" data-act="scan">${icon('scan-line')} Scan card</button>
   <button class="secondary" data-act="importCards">Paste card setup link</button><button class="text centered" data-act="help">${icon('circle-help',17)} Which cards work?</button>
-  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.2/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
+  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.3/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
 }
 function settings(){
  return `<h1>Settings</h1><h3>Here &amp; Now · World Edition</h3>
  <div class="panel"><div class="line"><span class="grow">Starting balance</span>${money(state.start)}</div><div class="line"><span class="grow">Passing GO</span>${money(state.go)}</div>${linkButton('new','New game','','plus')}</div>
- <h3>On this phone</h3><div class="panel">
+ ${soundFX.prefs()}<h3>On this phone</h3><div class="panel">
  <div class="line">${icon(ready?'circle-check':'wifi-off')}<span id="offline">${offlineText()}</span></div>
  ${native?'':linkButton('install','Install app','','download')}${linkButton('help','Card guide','','credit-card')}
  <a class="line" target="_blank" rel="noopener" href="https://instructions.hasbro.com/api/download/01612_en-us_monopoly-here-now-world-edition.pdf"><span class="grow">Hasbro instructions (PDF)</span>${icon('arrow-up-right',18)}</a></div>
@@ -124,9 +125,11 @@ function render(){
   $('main').className=screen;
   $('main').innerHTML=(stored===undefined?'<p role="alert">Browser storage unavailable. Enable local storage before playing.</p>':'')+({bank:dashboard,cards,settings,history:()=>`<div class="row"><h1>History</h1>${state.log.length?`<button class="text" data-act="undo">${icon('undo-2',18)} Undo last</button>`:''}</div>${listings()}`})[screen]();
   setReader(listening,readerMessage);
+  if(screen==='settings')soundFX.bind();
 }
 function showPlayer(p){
   if(!p)return;
+  soundFX.play('card');
   if(box.open && !paused && !$('.profile') && !$('#code') && box.querySelector('input,select')){
     paused={nodes:Array.from(box.childNodes),handler:tapHandler,scroll:box.scrollTop};
   }
@@ -138,13 +141,13 @@ function showPlayer(p){
 function postPayment(record){
   const src=find(record.from),dest=find(record.to);
   const msg=(src?.name||'Bank')+' paid '+(dest?.name||'Bank')+' '+money(record.amount);
-  if(!save(s=>{apply(s,record,1);s.log.push(record)},msg))return;
+  if(!save(s=>{apply(s,record,1);s.log.push(record)},msg,record.kind))return;
   clearTimeout(toastTimer);
   const undoButton=document.createElement('button');
   undoButton.textContent='Undo';
   const last=state.log.at(-1);
   undoButton.onclick=()=>{
-    if(state.log.at(-1)===last)save(s=>apply(s,s.log.pop(),-1),'Payment undone');
+    if(state.log.at(-1)===last)save(s=>apply(s,s.log.pop(),-1),'Payment undone','undo');
   };
   $('#toast').append(undoButton);
   toastTimer=setTimeout(()=>$('#toast').textContent='',5000);
@@ -175,7 +178,7 @@ function newGame(){
     const start=amount($('#start').value,1e6), go=amount($('#go').value,1e6);
     if(!start||!go)return error(amountHint);
     const next=game(+$('#count').value,start,go,$('#keep').checked?state.players:[]);
-    screen='bank';save(s=>Object.assign(s,next),'New game started');window.scrollTo(0,0);
+    screen='bank';save(s=>Object.assign(s,next),'New game started','reset');window.scrollTo(0,0);
   };
 }
 
@@ -203,6 +206,7 @@ function transact(kind,p){
       const role=['from','to'].find(k=>$('#'+k)&&!tx[k]);
       if(!role)return showPlayer(a);
       if(a.id===tx.from||a.id===tx.to)return error('Tap a different player’s card.');
+      soundFX.play('card');
       tx[role]=a.id;
       $('#'+role).value=a.id;
       update();
@@ -219,6 +223,7 @@ function transact(kind,p){
       pad.onclick=e=>{
         const k=e.target.dataset.digit;
         if(!k)return;
+        soundFX.play('key');
         let value=replaceAmount&&k!=='⌫'?'':input.value;
         if(k==='⌫')value=value.slice(0,-1);
         else if(k==='.')value=value.includes('.')?value:(value||'0')+'.';
@@ -240,12 +245,13 @@ function transact(kind,p){
     }
     for(const role of ['from','to'])if($('#'+role)){
       $('#'+role).onchange=e=>{tx[role]=e.target.value;update()};
-      $('#scan-'+role).onclick=()=>readCard(null,a=>{tx[role]=a.id;form()},form);
+      $('#scan-'+role).onclick=()=>readCard(null,a=>{soundFX.play('card');tx[role]=a.id;form()},form);
     }
     if(kind!=='go'){
       $('#amount').oninput=e=>{tx.value=e.target.value;update()};
       $('#note').oninput=e=>tx.note=e.target.value;
       for(const b of box.querySelectorAll('[data-unit]'))b.onclick=()=>{
+        soundFX.play('key');
         tx.factor=+b.dataset.unit;
         for(const a of box.querySelectorAll('[data-unit]'))a.setAttribute('aria-pressed',String(a===b));
         update();
@@ -279,7 +285,7 @@ function undo(){
  const last=state.log.at(-1);
  if(!last)return;
  sheet('Undo last payment?',`<p>Reverse ${full(last.amount)} from ${who(last.from)} to ${who(last.to)} and remove this entry from history?</p><button class="primary" id="reverse">Undo payment</button>`);
- $('#reverse').onclick=()=>save(s=>apply(s,s.log.pop(),-1),'Payment undone');
+ $('#reverse').onclick=()=>save(s=>apply(s,s.log.pop(),-1),'Payment undone','undo');
 }
 // Card links contain an opaque ID only. They can select accounts but cannot post payments.
 const base=new URL('./',location.href).href;
@@ -317,7 +323,7 @@ function linkInfo(c){
 }
 function assign(p,c){
  if(c&&cardOwner(c))return error('Already linked to '+cardOwner(c).name+'. Unlink that card first.');
- save(s=>s.players.find(a=>a.id===p.id).card=c,c?'Card linked to '+p.name:'Card unlinked');
+ save(s=>s.players.find(a=>a.id===p.id).card=c,c?'Card linked to '+p.name:'Card unlinked',c?'link':'undo');
 }
 function fromTag(event){
   for(const r of event.message?.records||[]){
@@ -390,6 +396,7 @@ function routeCard(value){
   showPlayer(p);
 }
 function offerLink(c){
+  soundFX.play('card');
   const available=state.players.filter(p=>!p.card);
   sheet('New card',`<p>${available.length?'Choose a player, then tap the same card again to link it.':'All players have cards. Unlink a card or add a player first.'}</p><div class="panel">${available.map(p=>linkButton('choose',token(p.t)+' '+esc(p.name),p.id,'tap')).join('')}</div>`);
   for(const b of box.querySelectorAll('[data-act=choose]')){
@@ -423,7 +430,7 @@ function readCard(target,onRead=showPlayer,back=closeBox,first=null){
   if(first)repeat();
   tapHandler=c=>{
     if(target&&(native||first)&&!cardOwner(c)){
-      if(!first){first=c;repeat();return}
+      if(!first){soundFX.play('card');first=c;repeat();return}
       if(first!==c){
         first=null;$('#status').textContent='Try the same card twice';
         return error('Card IDs differed. Cards that change ID cannot be linked reliably.');
@@ -456,7 +463,7 @@ function openTag(input){
      roster.push(player(t,state.start));
    }
    sheet('Pair cards?',`<p>${roster.length>state.players.length?'New players start at '+money(state.start)+'. ':''}Review the player order. This saves card IDs on this device. It does not change balances or write to cards.</p><div class="panel">${ids.map((v,i)=>`<div class="line">${token(roster[i].t)}<b class="grow">${esc(roster[i].name)}</b>…${v.slice(-4)}</div>`).join('')}</div><button class="primary" id="pairList">Pair ${ids.length} cards</button>`);
-   $('#pairList').onclick=()=>{screen='cards';save(s=>{s.players=JSON.parse(JSON.stringify(roster));ids.forEach((v,i)=>s.players[i].card='nfc:'+v)},'Cards paired')};
+   $('#pairList').onclick=()=>{screen='cards';save(s=>{s.players=JSON.parse(JSON.stringify(roster));ids.forEach((v,i)=>s.players[i].card='nfc:'+v)},'Cards paired','link')};
    return;
  }
  if(!location.hash.startsWith('#card='))return;

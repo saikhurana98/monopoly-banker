@@ -1,7 +1,9 @@
 const prefix = 'monopoly-banker-';
-const cacheName = prefix + 'v4';
+const cacheName = prefix + 'v5';
 const files = ['./','index.html','manifest.webmanifest','style.css','app.js',
-  ...['banker-180.png','banker-192.png','banker-512.png','icons.js','bank.webp','tokens.webp','head.woff2','sans.woff2'].map(file => 'assets/' + file)];
+  ...['banker-180.png','banker-192.png','banker-512.png','icons.js','sounds.js',
+  'card.wav','key.wav','link.wav','receive.wav','pay.wav','transfer.wav','go.wav','undo.wav','error.wav','reset.wav',
+  'bank.webp','tokens.webp','head.woff2','sans.woff2'].map(file => 'assets/' + file)];
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(cacheName);
   await cache.addAll(files.map(file => new Request(file, {cache:'reload'})));

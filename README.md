@@ -29,8 +29,14 @@ The interface uses original illustrations and a typographic interpretation of th
 
 ## Android reader edition
 
-[Banker NFC for Android](https://github.com/saikhurana98/monopoly-banker/releases/download/v1.2/Banker.apk) bundles this interface for offline use. It requests NFC only. Scanning starts automatically when the app opens and pauses in the background. A balance check over a filled payment form can be dismissed to return to the draft. It reads the NFC-A discovery ID using Android reader mode with NDEF checks disabled. No sector, payment application or protected data is accessed. This supports stable IDs on cards such as ISO-DEP over NFC-A and MIFARE Classic. Lift and tap the card twice to pair. Changing identifiers are unsuitable for reliable mapping.
+[Banker NFC for Android](https://github.com/saikhurana98/monopoly-banker/releases/download/v1.3/Banker.apk) bundles this interface for offline use. It requests NFC only. Scanning starts automatically when the app opens and pauses in the background. A balance check over a filled payment form can be dismissed to return to the draft. It reads the NFC-A discovery ID using Android reader mode with NDEF checks disabled. No sector, payment application or protected data is accessed. This supports stable IDs on cards such as ISO-DEP over NFC-A and MIFARE Classic. Lift and tap the card twice to pair. Changing identifiers are unsuitable for reliable mapping.
 
 The Android app has separate storage from the browser. In either edition you can use Cards → Paste card setup link to import a private setup link or a list of comma-separated hex IDs. Review the order and confirm the pairings. A setup link contains card IDs in its fragment. Keep it private. It does not contain player names or balances.
 
 To build the Android version, use JDK 17, Android build tools 35 and platform 35. Put build tools on PATH. Set ANDROID_JAR to the absolute path to android.jar, BANKER_KEYSTORE to your own signing keystore and BANKER_PASS to its password, then run `bash android/build.sh /absolute/path/to/Banker.apk`. Use a current Android System WebView.
+
+## Sound pack
+
+In Settings, adjust the volume, mute the banker, or preview all ten effects. The APK uses Android SoundPool and the web version uses Web Audio after a user gesture. The WAV files are bundled offline. Run `python3 tools/tones.py` to render the original synthetic tones again.
+
+The [World Edition demo](https://www.youtube.com/watch?v=fbxze-fS4kU&t=259s) illustrates how checking a card and applying a payment are separate operations. The manual describes beeps for card detection and reset. These sounds are a new interpretation. The pack contains no audio from the video.
