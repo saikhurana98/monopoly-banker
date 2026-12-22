@@ -5,6 +5,8 @@ import android.nfc.NfcAdapter;
 import android.os.Bundle;
 import android.os.Build;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import android.content.Intent;
 import android.net.Uri;
@@ -22,13 +24,29 @@ public final class Banker extends Activity {
         super.onCreate(saved);
         adapter=NfcAdapter.getDefaultAdapter(this);
         web=new WebView(this);
-        setContentView(web);
-        if(Build.VERSION.SDK_INT>=35) {
-            web.setOnApplyWindowInsetsListener((v,w)->{
-                android.graphics.Insets b=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-                v.setPadding(b.left,b.top,b.right,b.bottom);
+        // Keep the entire browser surface inside the usable display. Padding
+        // a WebView itself does not reliably move its HTML viewport.
+        FrameLayout frame=new FrameLayout(this);
+        frame.setBackgroundColor(0xffedf6fb);
+        frame.addView(web,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
+        if(Build.VERSION.SDK_INT>=30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(0x00000000);
+            getWindow().setNavigationBarColor(0x00000000);
+            frame.setOnApplyWindowInsetsListener((v,w)->{
+                android.graphics.Insets safe=w.getInsets(WindowInsets.Type.systemBars()
+                        |WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
                 return WindowInsets.CONSUMED;
             });
+        }
+        setContentView(frame);
+        if(Build.VERSION.SDK_INT>=30) {
+            WindowInsetsController controller=getWindow().getInsetsController();
+            int darkIcons=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(controller!=null)controller.setSystemBarsAppearance(darkIcons,darkIcons);
+            frame.requestApplyInsets();
         }
         WebSettings config=web.getSettings();
         config.setJavaScriptEnabled(true);

@@ -97,7 +97,7 @@ function dashboard(){
 function cards(){
   return `<h1>Bank cards</h1><p>Link one card to each player. Scan a linked card to check a balance or make a payment.</p><div class="panel">${state.players.map(p=>`<button class="line" data-act="card" data-id="${p.id}">${token(p.t)}<span class="grow">${esc(p.name)}<small>${p.card?cardType(p.card)+' linked':'Link a card'}</small></span><span class="signal ${p.card?'linked':''}">${icon('tap')}</span>${icon('chevron-right',18)}</button>`).join('')}</div><button class="primary" data-act="scan">${icon('scan-line')} Scan card</button>
   <button class="secondary" data-act="importCards">Paste card setup link</button><button class="text centered" data-act="help">${icon('circle-help',17)} Which cards work?</button>
-  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.0/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
+  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.1/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
 }
 function settings(){
  return `<h1>Settings</h1><h3>Here &amp; Now · World Edition</h3>
