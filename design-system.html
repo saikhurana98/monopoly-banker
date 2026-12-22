@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banker Unit · Design system</title>
+<link rel="stylesheet" href="style.css">
+<style>
+header,main{max-width:940px}
+.intro{padding:clamp(20px,5vw,44px);background:var(--navy);border-radius:20px;color:white}
+.intro h1{font-size:clamp(29px,6vw,60px);margin:.2em 0;line-height:.98}
+.intro p{color:#e0efff;max-width:60ch;margin-bottom:0}
+.chapters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+section{margin-top:32px}
+h2{border-left:9px solid var(--red);padding:10px 14px;background:linear-gradient(110deg,var(--sky),#c8edff);margin-bottom:18px}
+.chapters section:nth-child(2n) h2{border-color:var(--green)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:10px}
+.swatches button{background:white;border-radius:10px;flex-direction:column;overflow:hidden;box-shadow:var(--shadow);padding:0 0 12px;font-size:14px}
+.swatches b{height:64px;width:100%;background:var(--c);margin-bottom:4px}
+code{font-size:12px;letter-spacing:0;font-weight:500}
+.swatches span{font-size:11px;color:var(--muted)}
+.spec{padding:18px;margin:10px 0}
+.spec strong{font-size:34px;font-weight:850;letter-spacing:-.04em}
+.spec h3{margin:0;font-size:22px}
+.spec small{display:block;margin-top:8px;color:var(--muted)}
+.spec .token{width:52px;height:52px}
+.actions button[aria-pressed=true]{box-shadow:0 0 0 2px var(--blue)}
+.explain{min-height:70px}
+footer{margin-top:26px;padding-top:18px;border-top:1px solid #bdcedd;font-size:14px;color:var(--muted)}
+@media(max-width:800px){.chapters{display:block}}
+@media print{body{padding:0}section{break-inside:avoid}.chapters{display:grid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><span>MONOPOLY</span><small>HERE &amp; NOW : THE WORLD EDITION</small></a><a class="new" href="./">Open app ↗</a></header>
+<main>
+<div class="intro"><div class="over">Here &amp; Now · The World Edition</div><h1>Banker Unit<br>Design system</h1><p>A mobile companion based on the cover and pages 5–7 of Hasbro’s World Edition instructions. The cover inspires the globe and gold trim. The banker unit supplies the payment symbols and K/M keys.</p></div>
+<section>
+<h2>01 &nbsp; Color</h2>
+<p>Tap a swatch to copy its value. These screen colors adapt the printed palette for a light interface.</p>
+<div class="swatches"></div><p id="copied" role="status"></p>
+</section>
+<div class="chapters">
+<section><h2>02 &nbsp; Type</h2>
+<p>The manual uses ITC Kabel and Helvetica Neue. Jost and DM Sans provide the geometric headings and readable numerals in the app.</p>
+<div class="panel spec"><h3>Bank cards</h3><small>Jost 850 · uppercase · 21–28 px</small></div>
+<div class="panel spec"><strong>$15.25M</strong><small>DM Sans 850 · 25 px on cards · up to 60 px for totals</small></div>
+<div class="panel spec">Choose a player to receive money.<small>DM Sans 500 · 15 px body · 16 px inputs</small></div>
+</section>
+<section><h2>03 &nbsp; Banker controls</h2>
+<p>Try the four actions. Each symbol shows where the money goes. The banker confirms every payment.</p>
+<div class="actions">
+<button aria-pressed="true"><span class="symbol receive"><b class="tri">+</b></span>Receive</button>
+<button aria-pressed="false"><span class="symbol pay"><b class="tri down">−</b></span>Pay Bank</button>
+<button aria-pressed="false"><span class="symbol transfer"><svg viewBox="0 0 24 24" width="26"><path d="M8 3 4 7l4 4M4 7h16M16 13l4 4-4 4M20 17H4"/></svg></span>Transfer</button>
+<button aria-pressed="false"><span class="symbol go"><b class="go">GO<svg viewBox="0 0 46 12"><path fill="currentColor" stroke="none" d="M0 6 13 0v3h27l6-3-3 6 3 6-6-3H13v3Z"/></svg></b></span>Pass GO</button>
+</div>
+<p class="explain" aria-live="polite">Bank → player. Use the green plus for a mortgage loan, a building sale or a card payout.</p>
+<div class="inputRow"><input aria-label="Example amount" id="demo" inputmode="decimal" value="1.5"><div class="units"><button aria-pressed="false">K</button><button aria-pressed="true">M</button></div></div>
+<p id="amountOut" aria-live="polite">$1,500,000</p>
+<p>Blue marks thousands. Gold marks millions. Show the full amount before confirming. Accept $10K through $20M.</p>
+</section>
+<section><h2>04 &nbsp; Player identity</h2>
+<div class="grid">
+<div class="tile" style="--color:#ec2534"><span class="tileTop"><i class="token"></i><span class="signal linked"></span></span><span class="name">Top Hat</span><strong>$15M</strong></div>
+<div class="tile" style="--color:#197ad3"><span class="tileTop"><i class="token" style="background-position:33.333% 0"></i><span class="signal"></span></span><span class="name">Race Car</span><strong>$15M</strong></div>
+</div>
+<p>Pair each name with a mover and a color stripe. The green contactless mark means a card is linked. Gray means the player can still use a card. Show the link status in words on the Cards screen.</p>
+</section>
+<section><h2>05 &nbsp; Layout and behavior</h2>
+<div class="panel"><div class="line"><strong>Spacing</strong>8 px steps · 12 px card gaps</div><div class="line"><strong>Corners</strong>15 px cards · 24 px sheets</div><div class="line"><strong>Phone</strong>Two cards per row</div><div class="line"><strong>900 px and up</strong>Split dashboard</div></div>
+<p>Keep Scan centered in the bottom navigation. On a successful scan, show the account or fill the selected field. Explain a rejected payment beside the controls and keep the entered details.</p>
+</section>
+</div>
+<footer>Independent design study and companion app. MONOPOLY is a trademark of Hasbro. <a href="https://instructions.hasbro.com/api/download/01612_en-us_monopoly-here-now-world-edition.pdf">View source manual ↗</a></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+for(const name of ['ink','navy','red','gold','sky','blue','green','paper']){
+ const value=getComputedStyle(document.documentElement).getPropertyValue('--'+name).trim();
+ const b=document.createElement('button');
+ b.innerHTML='<b style="--c:'+value+'"></b>'+name.toUpperCase()+'<code>'+value+'</code><span>--'+name+'</span>';
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(value);$('#copied').textContent='Copied '+value}catch{$('#copied').textContent=value}};
+ $('.swatches').append(b);
+}
+document.querySelectorAll('.signal').forEach(e=>e.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 9q2 3 0 6M8 7q3 5 0 10M12 5q4 7 0 14M16 3q6 9 0 18"/></svg>');
+function group(selector,fn){
+ const list=document.querySelectorAll(selector+' button');
+ list.forEach((b,i)=>b.onclick=()=>{list.forEach(a=>a.setAttribute('aria-pressed',a===b));fn(i)});
+}
+group('.actions',i=>$('.explain').textContent=['Bank → player. Use the green plus for a mortgage loan, a building sale or a card payout.','Player → Bank. Use the red minus to pay for property, buildings or taxes.','Player → player. Use opposing arrows for rent and sales. Choose a different recipient.','Bank → player. The red arrow pays the $2M salary in one confirmation.'][i]);
+let factor=1e6;
+function update(){
+ const v=Number($('#demo').value.replace(',','.'))*factor;
+ $('#amountOut').textContent=Number.isInteger(v)&&v>=1e4&&v<=2e7?'$'+v.toLocaleString('en-US'):'Enter $10K to $20M in whole dollars.';
+}
+group('.units',i=>{factor=i?1e6:1e3;update()});
+$('#demo').oninput=update;
+</script>
+</body></html>

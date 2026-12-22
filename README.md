@@ -1,0 +1,28 @@
+# MONOPOLY Banker
+
+[Open the app](https://saikhurana98.github.io/monopoly-banker/) · [Explore the design system](https://saikhurana98.github.io/monopoly-banker/design-system.html) · [Hasbro manual](https://instructions.hasbro.com/api/download/01612_en-us_monopoly-here-now-world-edition.pdf)
+
+Independent, single-device cashier for the Here & Now World Edition. Two to six players share a banker phone. Start with $15M per player and collect $2M for passing GO. Payments range from $10K to $20M. K means thousands and M means millions.
+
+## Start a session
+
+1. Open the site in Android Chrome while online. In Settings, wait for **Ready for offline play**. Choose **Install app** or use Chrome’s Add to Home screen menu.
+2. Choose **New game** for the player count and amounts. Select a mover to change its name or token. Go to **Cards** to pair a card with each player.
+3. Scan or tap a player to open their account. Choose Receive, Pay Bank, Transfer or Pass GO. Check the amount and confirm. In a transfer, the two scan buttons select the payer and recipient independently.
+4. Use **History → Undo last** to reverse an error. Starting a new game replaces balances and history. You can keep existing cards.
+
+## Card support
+
+- **Android Chrome** uses Web NFC. Turn on NFC and grant the site permission. Use dedicated NDEF-compatible tags with stable serial numbers. The app reads IDs and never writes to cards. Some tags lack serial numbers or change them.
+- **USB or Bluetooth RFID** works with keyboard-style readers. Put the cursor in Card ID and scan. An Enter suffix submits the ID. A typed code works too. Use the same reader mode to recall a card.
+- **iPhone** can use URL tags. Play in Safari. Create an NFC link in Cards and write the link as a URL record to a blank tag using an NFC writing app. On supported iPhones, tap the tag and open the notification in the same browser. A Home Screen app may use separate storage.
+- No compatibility with the original plastic cards is assumed. Do not use actual payment or access cards. IDs are labels and can be copied. Scanning alone never moves money.
+
+Game data stays in local storage in the banker’s browser. There is no account, server database or cross-device sync. Clearing browser data or evicting site storage removes the session. The app is for game money only.
+
+## Running locally
+
+Serve this folder on localhost with `python3 -m http.server 8000`. Use HTTPS on a phone. No build step is required. When updating offline files, bump the cache version in sw.js. GitHub Pages publishes from the root of main.
+
+The interface uses original illustrations and a typographic interpretation of the manual. MONOPOLY is a trademark of Hasbro. This companion is independent and is neither sponsored nor endorsed by Hasbro. Font and Lucide icon licenses are in [assets/licenses.txt](assets/licenses.txt).
+
