@@ -1,5 +1,5 @@
 const prefix = 'monopoly-banker-';
-const cacheName = prefix + 'v3';
+const cacheName = prefix + 'v4';
 const files = ['./','index.html','manifest.webmanifest','style.css','app.js',
   ...['banker-180.png','banker-192.png','banker-512.png','icons.js','bank.webp','tokens.webp','head.woff2','sans.woff2'].map(file => 'assets/' + file)];
 self.addEventListener('install', event => event.waitUntil((async () => {

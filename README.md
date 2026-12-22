@@ -8,12 +8,12 @@ Independent, single-device cashier for the Here & Now World Edition. Two to six 
 
 1. Open the site in Android Chrome while online. In Settings, wait for **Ready for offline play**. Choose **Install app** or use Chrome’s Add to Home screen menu.
 2. Choose **New game** for the player count and amounts. Select a mover to change its name or token. Go to **Cards** to pair a card with each player.
-3. Scan or tap a player to open their account. Choose Receive, Pay Bank, Transfer or Pass GO. Check the amount and confirm. In a transfer, the two scan buttons select the payer and recipient independently.
+3. Hold a linked card to the phone while Banker NFC is open, or select a player manually. To transfer money, tap the payer’s card, choose Transfer, then tap the recipient’s card. Enter an amount or choose a preset and confirm. **Pass GO** on the player account immediately credits the displayed salary. Use the Undo button on the receipt to reverse it.
 4. Use **History → Undo last** to reverse an error. Starting a new game replaces balances and history. You can keep existing cards.
 
 ## Card support
 
-- **Android Chrome** uses Web NFC. Turn on NFC and grant the site permission. Use dedicated NDEF-compatible tags with stable serial numbers. The app reads IDs and never writes to cards. Some tags lack serial numbers or change them.
+- **Android Chrome** uses Web NFC. Choose Enable NFC and grant the site permission. The reader stays available for the session while visible. Use dedicated NDEF-compatible tags with stable serial numbers. The app reads IDs and never writes to cards. Some tags lack serial numbers or change them.
 - **USB or Bluetooth RFID** works with keyboard-style readers. Put the cursor in Card ID and scan. An Enter suffix submits the ID. A typed code works too. Use the same reader mode to recall a card.
 - **iPhone** can use URL tags. Play in Safari. Create an NFC link in Cards and write the link as a URL record to a blank tag using an NFC writing app. On supported iPhones, tap the tag and open the notification in the same browser. A Home Screen app may use separate storage.
 - No compatibility with the original plastic cards is assumed. Do not use actual payment or access cards. IDs are labels and can be copied. Scanning alone never moves money.
@@ -29,7 +29,7 @@ The interface uses original illustrations and a typographic interpretation of th
 
 ## Android reader edition
 
-[Banker NFC for Android](https://github.com/saikhurana98/monopoly-banker/releases/download/v1.1/Banker.apk) bundles this interface for offline use. It requests NFC only. It reads the NFC-A discovery ID using Android reader mode with NDEF checks disabled. No sector, payment application or protected data is accessed. This supports stable IDs on cards such as ISO-DEP over NFC-A and MIFARE Classic. Lift and tap the card twice to pair. Changing identifiers are unsuitable for reliable mapping.
+[Banker NFC for Android](https://github.com/saikhurana98/monopoly-banker/releases/download/v1.2/Banker.apk) bundles this interface for offline use. It requests NFC only. Scanning starts automatically when the app opens and pauses in the background. A balance check over a filled payment form can be dismissed to return to the draft. It reads the NFC-A discovery ID using Android reader mode with NDEF checks disabled. No sector, payment application or protected data is accessed. This supports stable IDs on cards such as ISO-DEP over NFC-A and MIFARE Classic. Lift and tap the card twice to pair. Changing identifiers are unsuitable for reliable mapping.
 
 The Android app has separate storage from the browser. In either edition you can use Cards → Paste card setup link to import a private setup link or a list of comma-separated hex IDs. Review the order and confirm the pairings. A setup link contains card IDs in its fragment. Keep it private. It does not contain player names or balances.
 

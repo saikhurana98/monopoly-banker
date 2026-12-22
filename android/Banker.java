@@ -19,6 +19,10 @@ public final class Banker extends Activity {
     private NfcAdapter adapter;
     private boolean resumed=false;
     private String active;
+    private boolean listening;
+    private int generation;
+    private String previous="";
+    private long lastTap;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -92,10 +96,9 @@ public final class Banker extends Activity {
     public final class Reader {
         @JavascriptInterface public String start(String id) {
             if(!id.matches("[0-9a-f-]{36}"))return "Reopen Scan";
-            if(adapter==null)return "NFC unavailable on this phone";
-            if(!adapter.isEnabled())return "Enable NFC, then reopen Scan";
+            if(adapter==null)return "NFC unavailable";
             runOnUiThread(()->{active=id;enable();});
-            return "Ready to scan";
+            return adapter.isEnabled()?"Ready to scan":"Enable NFC";
         }
         @JavascriptInterface public void stop(){
             runOnUiThread(()->{active=null;disable();});
@@ -103,19 +106,39 @@ public final class Banker extends Activity {
     }
     private void enable(){
         final String session=active;
-        if(adapter==null||!resumed||session==null)return;
-        int flags=NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK;
-        adapter.enableReaderMode(this,tag->{
-            byte[] bytes=tag.getId();
-            StringBuilder hex=new StringBuilder();
-            if(bytes!=null)for(byte b:bytes)hex.append(String.format(Locale.ROOT,"%02X",b & 255));
-            runOnUiThread(()->{
-                if(resumed&&session.equals(active))
+        if(adapter==null||!resumed||session==null||listening)return;
+        if(!adapter.isEnabled()){status(false);return;}
+        final int current=++generation;
+        try {
+            int flags=NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK;
+            adapter.enableReaderMode(this,tag->{
+                byte[] bytes=tag.getId();
+                StringBuilder hex=new StringBuilder();
+                if(bytes!=null)for(byte b:bytes)hex.append(String.format(Locale.ROOT,"%02X",b & 255));
+                runOnUiThread(()->{
+                    if(!resumed||!listening||current!=generation||!session.equals(active))return;
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    if(hex.toString().equals(previous)&&now-lastTap<650)return;
+                    previous=hex.toString();
+                    lastTap=now;
                     web.evaluateJavascript("window.bankerTap && window.bankerTap('"+session+"','"+hex+"')",null);
-            });
-        },flags,null);
+                });
+            },flags,null);
+            listening=true;
+            status(true);
+        } catch(IllegalStateException|UnsupportedOperationException e){status(false);}
     }
-    private void disable(){if(adapter!=null&&resumed)adapter.disableReaderMode(this);}
+    private void status(boolean enabled){
+        web.evaluateJavascript("window.readerStatus && window.readerStatus("+enabled+")",null);
+    }
+    private void disable(){
+        generation++;
+        previous="";
+        if(listening){
+            listening=false;
+            adapter.disableReaderMode(this);
+        }
+    }
     @Override protected void onResume(){super.onResume();resumed=true;enable();}
     @Override protected void onPause(){disable();resumed=false;super.onPause();}
     @Override public void onBackPressed(){

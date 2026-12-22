@@ -37,18 +37,28 @@ function toast(msg){
   clearTimeout(toastTimer); $('#toast').textContent=msg;
   toastTimer=setTimeout(()=>$('#toast').textContent='',3200);
 }
-function stopScan(){
-  reader?.abort(); reader=null;
-  if(native){window.bankerTap=null; native.stop()}
+// A balance check can interrupt an unfinished form. Closing the account
+// restores the form with its input values and callbacks still attached.
+let paused=null;
+function closeBox(){
+  tapHandler=null;
+  if(paused){
+    box.replaceChildren(...paused.nodes);
+    tapHandler=paused.handler;
+    box.scrollTop=paused.scroll;
+    paused=null;
+    return;
+  }
+  box.close();box.innerHTML='';
 }
-function closeBox(){stopScan();box.close();box.innerHTML=''}
+
 function sheet(title,html){
-  stopScan();
+  tapHandler=null;
   box.innerHTML=`<div class="row"><h2 id="heading">${title}</h2><button class="round" aria-label="Close" data-act="close">${icon('x',19)}</button></div>${html}<div role="alert" id="error"></div>`;
   if(!box.open) box.showModal();
   box.scrollTop=0;
 }
-box.oncancel=stopScan;
+box.oncancel=e=>{e.preventDefault();closeBox()};
 box.onclick=e=>{const r=box.getBoundingClientRect(); if(e.target===box && (e.clientY<r.top||e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom))closeBox()};
 function error(msg){
   if(!box.open)return toast(msg);
@@ -60,7 +70,7 @@ function sync(){
   const raw=localStorage.getItem(key);
   if(raw!==stored){
     if(!raw)return location.reload();
-    state=JSON.parse(raw);stored=raw;closeBox();render();toast('The game changed in another tab.');return true;
+    state=JSON.parse(raw);stored=raw;paused=null;closeBox();render();toast('The game changed in another tab.');return true;
   }
 }
 window.addEventListener('storage',e=>{if(e.key===key)sync()});
@@ -75,7 +85,7 @@ function save(change,msg){
     localStorage.setItem(key,raw);
     stored=raw; state=next;
   }catch{return error('Unable to save. Enable browser storage and check available space.')}
-  closeBox();render();toast(msg);
+  paused=null;closeBox();render();toast(msg);return true;
 }
 const actionBar=(id='')=>`<div class="actions">${Object.entries(ops).map(([type,[label,,symbol]])=>`<button data-act="${type}" data-id="${id}"><span class="symbol ${type}">${symbol}</span>${label}</button>`).join('')}</div>`;
 function listings(limit){
@@ -89,15 +99,15 @@ function dashboard(){
   const ps=state.players,total=ps.reduce((a,b)=>a+b.bal,0);
   return `<div class="dashboard">
     <div class="top"><section class="hero"><div class="over">Total in play</div><strong title="${full(total)}" class="${money(total).length>4?'long':''}">${money(total)}</strong><div class="count">${icon('users',16)} ${ps.length} players</div></section>
-    ${actionBar()}</div>
+    <button class="availability" id="availability" data-act="scan"><span>${icon("tap",32)}</span><div><b>Tap a card</b><small></small></div>${icon("chevron-right",21)}</button>${actionBar()}</div>
     <section class="players"><div class="row"><h2>Players</h2>${ps.length<6?`<button class="text" data-act="add">${icon('plus',17)} Add player</button>`:''}</div>
     <div class="grid">${ps.map(p=>`<button class="tile" style="--color:${colors[p.t]}" data-id="${p.id}" data-act="player"><span class="tileTop">${token(p.t)}<span aria-label="${p.card?'Card linked':'No card'}" class="signal ${p.card?'linked':''}">${icon('tap',20)}</span></span><span class="name">${esc(p.name)}</span><strong class="${money(p.bal).length>8?'compact':''}">${money(p.bal)}</strong></button>`).join('')}</div></section>
     <section class="recent"><div class="row"><h2>Activity</h2><button class="text" data-act="history">View all ${icon('chevron-right',16)}</button></div>${listings(2)}</section></div>`;
 }
 function cards(){
-  return `<h1>Bank cards</h1><p>Link one card to each player. Scan a linked card to check a balance or make a payment.</p><div class="panel">${state.players.map(p=>`<button class="line" data-act="card" data-id="${p.id}">${token(p.t)}<span class="grow">${esc(p.name)}<small>${p.card?cardType(p.card)+' linked':'Link a card'}</small></span><span class="signal ${p.card?'linked':''}">${icon('tap')}</span>${icon('chevron-right',18)}</button>`).join('')}</div><button class="primary" data-act="scan">${icon('scan-line')} Scan card</button>
+  return `<h1>Bank cards</h1><p>Link one card to each player. Tap a linked card anytime to open its account.</p><div class="panel">${state.players.map(p=>`<button class="line" data-act="card" data-id="${p.id}">${token(p.t)}<span class="grow">${esc(p.name)}<small>${p.card?cardType(p.card)+' linked':'Link a card'}</small></span><span class="signal ${p.card?'linked':''}">${icon('tap')}</span>${icon('chevron-right',18)}</button>`).join('')}</div><button class="primary" data-act="scan">${icon('scan-line')} Scan card</button>
   <button class="secondary" data-act="importCards">Paste card setup link</button><button class="text centered" data-act="help">${icon('circle-help',17)} Which cards work?</button>
-  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.1/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
+  ${native?'':'<p class="fine">Using ISO-DEP or MIFARE Classic? <a href="https://github.com/saikhurana98/monopoly-banker/releases/download/v1.2/Banker.apk">Download Banker NFC for Android</a> for direct card taps. It saves its own game.</p>'}`;
 }
 function settings(){
  return `<h1>Settings</h1><h3>Here &amp; Now · World Edition</h3>
@@ -110,13 +120,36 @@ function settings(){
  <p class="fine">Independent companion for MONOPOLY Here &amp; Now: The World Edition. MONOPOLY is a trademark of Hasbro. This app is unaffiliated with Hasbro.</p>`;
 }
 function render(){
-  $('nav').innerHTML=[['bank','Bank','landmark'],['cards','Cards','credit-card'],['scan','Scan','tap'],['history','History','history'],['settings','Settings','settings']].map(([a,label,n])=>`<button data-act="${a}" class="${a}" ${screen===a?'aria-current="page"':''}><span>${icon(n,a==='scan'?31:23)}</span>${label}</button>`).join('');
+  $('nav').innerHTML=[['bank','Bank','landmark'],['cards','Cards','credit-card'],['history','History','history'],['settings','Settings','settings']].map(([a,label,n])=>`<button data-act="${a}" class="${a}" ${screen===a?'aria-current="page"':''}><span>${icon(n,24)}</span>${label}</button>`).join('');
   $('main').className=screen;
   $('main').innerHTML=(stored===undefined?'<p role="alert">Browser storage unavailable. Enable local storage before playing.</p>':'')+({bank:dashboard,cards,settings,history:()=>`<div class="row"><h1>History</h1>${state.log.length?`<button class="text" data-act="undo">${icon('undo-2',18)} Undo last</button>`:''}</div>${listings()}`})[screen]();
+  setReader(listening,readerMessage);
 }
 function showPlayer(p){
-  sheet('Player account',`<div class="profile">${token(p.t)}<h2>${esc(p.name)}</h2><strong>${full(p.bal)}</strong></div>${actionBar(p.id)}<div class="panel">${linkButton('card',p.card?'Manage bank card':'Link a card',p.id,'tap')}${linkButton('edit','Edit player',p.id,'pencil')}</div>`);
+  if(!p)return;
+  if(box.open && !paused && !$('.profile') && !$('#code') && box.querySelector('input,select')){
+    paused={nodes:Array.from(box.childNodes),handler:tapHandler,scroll:box.scrollTop};
+  }
+  sheet('Player account',`<div class="profile" style="--color:${colors[p.t]}">${token(p.t)}<div><h2>${esc(p.name)}</h2><strong>${full(p.bal)}</strong></div></div>
+    <div class="accountButtons">${Object.entries(ops).map(([type,[label,,symbol]])=>`<button data-act="${type}" data-id="${p.id}"><span class="symbol ${type}">${symbol}</span><b>${label}</b>${type==='go'?`<small>+${money(state.go)}</small>`:''}</button>`).join('')}</div>
+    <div class="accountTools"><button data-act="card" data-id="${p.id}">${icon('tap',20)} ${p.card?'Card':'Link card'}</button><button data-act="edit" data-id="${p.id}">${icon('pencil',18)} Edit player</button></div>
+    ${paused?'<button class="secondary" data-act="close">Return to previous screen</button>':''}`);
 }
+function postPayment(record){
+  const src=find(record.from),dest=find(record.to);
+  const msg=(src?.name||'Bank')+' paid '+(dest?.name||'Bank')+' '+money(record.amount);
+  if(!save(s=>{apply(s,record,1);s.log.push(record)},msg))return;
+  clearTimeout(toastTimer);
+  const undoButton=document.createElement('button');
+  undoButton.textContent='Undo';
+  const last=state.log.at(-1);
+  undoButton.onclick=()=>{
+    if(state.log.at(-1)===last)save(s=>apply(s,s.log.pop(),-1),'Payment undone');
+  };
+  $('#toast').append(undoButton);
+  toastTimer=setTimeout(()=>$('#toast').textContent='',5000);
+}
+
 function editPlayer(p){
   let t=p?.t??tokens.findIndex((_,i)=>!state.players.some(other=>other.t===i));
   sheet(p?'Edit player':'Add player',`<label>Player name<input id="name" maxlength="22" value="${esc(p?.name||tokens[t])}" autocomplete="off"></label><h3>Choose a mover</h3><div class="movers">${tokens.map((name,i)=>`<button aria-label="${name}" data-t="${i}" aria-pressed="${i===t}" ${state.players.some(other=>other!==p&&other.t===i)?'disabled':''}>${token(i)}</button>`).join('')}</div>${!p?`<p>Starts with ${money(state.start)}.</p>`:''}<button class="primary" id="save">${p?'Save changes':'Add player'}</button>`);
@@ -156,13 +189,48 @@ function amount(value,factor){
 function transact(kind,p){
   const tx={kind,from:['pay','transfer'].includes(kind)?p?.id:'',to:['receive','go'].includes(kind)?p?.id:'',value:'',factor:1e6,note:''};
   function form(){
-    const field=(role,label)=>`<label>${label}</label><div class="inputRow"><select aria-label="${label}" id="${role}"><option value="">Choose player</option>${state.players.map(a=>`<option value="${a.id}" ${tx[role]===a.id?'selected':''}>${esc(a.name)} · ${money(a.bal)}</option>`).join('')}</select><button class="scanField" aria-label="Scan ${role} card" id="scan-${role}">${icon('tap')}</button></div>`;
+    const field=(role,label)=>`<label>${label}</label><div class="inputRow"><select aria-label="${label}" id="${role}"><option value="">${listening?"Tap a card or choose":"Choose player"}</option>${state.players.map(a=>`<option value="${a.id}" ${tx[role]===a.id?'selected':''}>${esc(a.name)} · ${money(a.bal)}</option>`).join('')}</select><button class="scanField" aria-label="Scan ${role} card" id="scan-${role}">${icon('tap')}</button></div>`;
     sheet(ops[kind][1],`${['pay','transfer'].includes(kind)?field('from',kind==='pay'?'From player to Bank':'From'):''}
     ${kind!=='pay'?field('to',kind==='transfer'?'To':'From Bank to player'):''}
     ${kind==='go'?`<div class="salary">${goMark} +${money(state.go)}</div>`:`<label for="amount">Amount</label><div class="inputRow"><input id="amount" inputmode="decimal" maxlength="12" placeholder="0" value="${esc(tx.value)}"><div class="units">${[1000,1e6].map(f=>`<button data-unit="${f}" aria-pressed="${f===tx.factor}">${f===1000?'K':'M'}</button>`).join('')}</div></div>
     <div class="presets">${[100,500,1000,2000].map(n=>`<button data-sum="${n}">${money(n*1000)}</button>`).join('')}</div>
-    <label>Reason (optional)<input maxlength="48" id="note" placeholder="${kind==='pay'?'Property, tax, jail':kind==='transfer'?'Rent, sale':'Chance, Community Chest'}" value="${esc(tx.note)}"></label>`}
-    <p id="preview"></p><button class="primary" id="confirm">Confirm</button>`);
+    <details class="reason" ${tx.note?"open":""}><summary>Add a note</summary><label>Reason (optional)<input maxlength="48" id="note" placeholder="${kind==='pay'?'Property, tax, jail':kind==='transfer'?'Rent, sale':'Chance, Community Chest'}" value="${esc(tx.note)}"></label></details>`}
+    <p id="preview" aria-live="polite"></p><button class="primary" id="confirm">Confirm</button>`);
+    // A card can fill an empty role, but never silently replace a selection.
+    tapHandler=c=>{
+      const a=cardOwner(c);
+      if(!a)return error('Unknown card. Use Cards to link it first.');
+      const role=['from','to'].find(k=>$('#'+k)&&!tx[k]);
+      if(!role)return showPlayer(a);
+      if(a.id===tx.from||a.id===tx.to)return error('Tap a different player’s card.');
+      tx[role]=a.id;
+      $('#'+role).value=a.id;
+      update();
+    };
+    if(kind!=='go'){
+      const pad=document.createElement('div');
+      pad.className='keypad';
+      pad.innerHTML=['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(k=>`<button type="button" data-digit="${k}" aria-label="${k==='⌫'?'Delete digit':k}">${k}</button>`).join('');
+      $('.presets').after(pad);
+      const input=$('#amount');
+      input.inputMode='none';
+      input.onfocus=()=>input.select();
+      let replaceAmount=false;
+      pad.onclick=e=>{
+        const k=e.target.dataset.digit;
+        if(!k)return;
+        let value=replaceAmount&&k!=='⌫'?'':input.value;
+        if(k==='⌫')value=value.slice(0,-1);
+        else if(k==='.')value=value.includes('.')?value:(value||'0')+'.';
+        else if(value.length<12)value=(value==='0'?'':value)+k;
+        tx.value=input.value=value;
+        replaceAmount=false;
+        update();
+      };
+      $('.presets').addEventListener('click',e=>{if(e.target.dataset.sum)replaceAmount=true});
+      input.addEventListener('input',()=>{replaceAmount=false});
+    }
+
     const getAmount=()=>kind==='go'?state.go:amount(tx.value,tx.factor);
     function update(){
       const n=getAmount();
@@ -196,7 +264,7 @@ function transact(kind,p){
       if(!n)return error(amountHint);
       if(src&&src.bal<n)return error(src.name+' has only '+full(src.bal)+'. Raise funds before paying.');
       const record={kind,from:tx.from||'',to:tx.to||'',amount:n,note:tx.note.trim(),at:Date.now()};
-      save(s=>{apply(s,record,1);s.log.push(record)},(src?.name||'Bank')+' paid '+(dest?.name||'Bank')+' '+money(n));
+      postPayment(record);
     };
   }
   form();
@@ -260,19 +328,87 @@ function fromTag(event){
   }
   return event.serialNumber?'nfc:'+event.serialNumber.toUpperCase().replace(/[:-]/g,''):null;
 }
-function readCard(target,onRead=showPlayer,back=closeBox){
-  const nfc=!!native||'NDEFReader' in window;
-  sheet(target?'Link to '+esc(target.name):'Scan card',`<div class="reader">${icon('tap',52)}<strong id="status">${nfc?'Starting NFC…':'Use a reader or type the ID'}</strong></div>
-  <p>${native?'Hold an NFC-A card against the back of the phone. Only the card ID is read.':nfc?'Hold an NDEF card against the phone. For ISO-DEP cards without NDEF, use the Android reader app or enter the serial number below.':'Direct NFC needs Chrome on Android. For iPhone, create an NFC link under Cards.'}</p>
+// A single foreground listener survives sheet changes. Each sheet may
+// consume a tap for pairing or a pending payment without restarting NFC.
+const session=uid();
+let tapHandler=null, listening=false, readerMessage='', previousRead='', readTime=0;
+const webNfc='NDEFReader' in window;
+function setReader(enabled,message=''){
+  listening=enabled;
+  readerMessage=message;
+  const badge=$('#availability');
+  if(badge){
+    badge.classList.toggle('live',enabled);
+    badge.querySelector('b').textContent=enabled?'Tap a card':webNfc?'Enable NFC':native?'Check NFC':'Card ID';
+    badge.querySelector('small').textContent=enabled?'Ready for the next player':message|| (webNfc?'Allow NFC to start':'Enter a player’s card ID');
+  }
+  if($('#status')&&!$('#status').dataset.busy)$('#status').textContent=enabled?'Tap a card':message||'Enter a card ID';
+}
+window.readerStatus=enabled=>setReader(enabled,enabled?'':'Enable NFC on your phone');
+window.bankerTap=(stamp,hex)=>{
+  if(stamp===session)routeCard(hex?'nfc:'+hex:null);
+};
+function startReader(){
+  if(native){
+    const msg=native.start(session);
+    setReader(msg==='Ready to scan',msg);
+    return;
+  }
+  if(!webNfc||reader)return;
+  const ctrl=reader=new AbortController();
+  (async()=>{
+    try{
+      const device=new NDEFReader();
+      device.onreading=e=>{
+        if(ctrl.signal.aborted)return;
+        const id=fromTag(e),now=Date.now();
+        if(id===previousRead&&now-readTime<650)return;
+        previousRead=id;readTime=now;
+        routeCard(id);
+      };
+      device.onreadingerror=()=>{if(!ctrl.signal.aborted)error('This browser needs NDEF. Use Banker NFC for ISO-DEP cards.')};
+      await device.scan({signal:ctrl.signal});
+      if(!ctrl.signal.aborted)setReader(true);
+    }catch(e){
+      if(reader===ctrl){
+        reader=null;
+        setReader(false,e.name==='NotAllowedError'?'Allow NFC in Chrome':'Check NFC settings');
+      }
+    }
+  })();
+}
+function routeCard(value){
+  if(document.hidden||sync())return;
+  const c=canonical(value);
+  if(!c)return error('No readable card ID. Lift the card and try again.');
+  if(tapHandler)return tapHandler(c);
+  const p=cardOwner(c);
+  if(!p){
+    if(box.open&&!$('.profile'))return error('This card is unlinked. Use Cards to pair it.');
+    return offerLink(c);
+  }
+  showPlayer(p);
+}
+function offerLink(c){
+  const available=state.players.filter(p=>!p.card);
+  sheet('New card',`<p>${available.length?'Choose a player, then tap the same card again to link it.':'All players have cards. Unlink a card or add a player first.'}</p><div class="panel">${available.map(p=>linkButton('choose',token(p.t)+' '+esc(p.name),p.id,'tap')).join('')}</div>`);
+  for(const b of box.querySelectorAll('[data-act=choose]')){
+    b.removeAttribute('data-act');
+    b.onclick=()=>readCard(find(b.dataset.id),null,closeBox,c);
+  }
+}
+function readCard(target,onRead=showPlayer,back=closeBox,first=null){
+  const nfc=!!native||webNfc;
+  sheet(target?'Link to '+esc(target.name):'Scan card',`<div class="reader">${icon('tap',52)}<strong id="status">${listening?'Tap a card':nfc?'Starting NFC…':'Use a reader or type the ID'}</strong></div>
+  <p>${native?'Hold an NFC-A card against the back of the phone. Only the card ID is read.':webNfc?'Use a compatible NDEF tag. For ISO-DEP cards use Banker NFC on Android.':'Use a reader or enter a card ID. On iPhone, create an NFC link under Cards.'}</p>
   <label>RFID reader or manual ID<input id="code" placeholder="Card ID" maxlength="96" autocomplete="off" autocapitalize="off"></label><button class="primary" id="use">${target?'Link card':'Find player'}</button>
   <button class="text centered" id="back">Cancel</button>`);
   $('#back').onclick=back;
   const accept=c=>{
-    if(!c)return error('No readable ID. Try another NDEF card or use a reader.');
     if(target)return assign(target,c);
     const p=cardOwner(c);
     if(!p)return error('Unknown card. Open Cards to link it to a player.');
-    stopScan();onRead(p);
+    onRead(p);
   };
   $('#use').onclick=()=>{
     const value=$('#code').value.trim().toUpperCase();
@@ -280,39 +416,26 @@ function readCard(target,onRead=showPlayer,back=closeBox){
     accept(canonical('id:'+value));
   };
   $('#code').onkeydown=e=>{if(e.key==='Enter'){$('#use').click();e.preventDefault()}};
-  if(native){
-    let first=null;
-    const nonce=uid();
-    window.bankerTap=(stamp,hex)=>{
-      if(stamp!==nonce||!box.open)return;
-      if(!hex)return error('No card ID. Try another card.');
-      const c='nfc:'+hex;
-      if(target&&!cardOwner(c)){
-        if(!first){first=c;$('#status').textContent='Lift the card, then tap it again';return}
-        if(first!==c){
-          first=null;$('#status').textContent='Try the same card twice';
-          return error('Card IDs differed. Cards that change ID cannot be linked reliably.');
-        }
-      }
-      accept(c);
-    };
-    $('#status').textContent=native.start(nonce);
-    return;
+  function repeat(){
+    $('#status').dataset.busy='1';
+    $('#status').textContent='Lift the card, then tap it again';
   }
-  if(!nfc){if(matchMedia('(pointer:fine)').matches)$('#code').focus();return}
-  const ctrl=reader=new AbortController();
-  (async()=>{
-    try{
-      const device=new NDEFReader();
-      device.onreading=e=>{if(!ctrl.signal.aborted)accept(fromTag(e))};
-      device.onreadingerror=()=>{if(!ctrl.signal.aborted)error('For ISO-DEP cards without NDEF, use the Android edition or type the serial number.')};
-      await device.scan({signal:ctrl.signal});
-      if(!ctrl.signal.aborted)$('#status').textContent='Ready to scan';
-    }catch(e){
-      if(!ctrl.signal.aborted)$('#status').textContent=e.name==='NotAllowedError'?'Allow NFC access and try again':'Check NFC settings or use a reader';
+  if(first)repeat();
+  tapHandler=c=>{
+    if(target&&(native||first)&&!cardOwner(c)){
+      if(!first){first=c;repeat();return}
+      if(first!==c){
+        first=null;$('#status').textContent='Try the same card twice';
+        return error('Card IDs differed. Cards that change ID cannot be linked reliably.');
+      }
     }
-  })();
+    accept(c);
+  };
+  previousRead='';
+  if(!listening&&nfc)startReader();
+  if(!nfc&&matchMedia('(pointer:fine)').matches)$('#code').focus();
 }
+
 function importCards(){
   sheet('Pair cards',`<p>Paste a private setup link or a comma-separated list of card serial numbers in player order.</p><input aria-label="Card list" id="list" autocomplete="off" placeholder="Paste link or serial numbers"><button id="review" class="primary">Review cards</button>`);
   $('#review').onclick=()=>{
@@ -337,13 +460,13 @@ function openTag(input){
    return;
  }
  if(!location.hash.startsWith('#card='))return;
- const p=cardOwner('url:'+location.hash.slice(6));
+ const c='url:'+location.hash.slice(6);
  window.history.replaceState(null,'',location.pathname);
- if(p)showPlayer(p);else toast('Card not linked in this browser.');
+ if(cardOwner(c))routeCard(c);else toast('Card not linked in this browser.');
 }
 window.addEventListener('hashchange',openTag);
 function help(){
- sheet('Card guide',`<h3>Android reader app</h3><p>For ISO-DEP and MIFARE Classic cards with NFC-A, use the offline Android edition. Choose a player, then tap the same card twice, lifting it between reads. If the ID changes each time, use a stable tag or a fixed manual code. Browser and installed Android edition save separate games.</p><h3>Android browser</h3><p>Enable NFC and open this app in Chrome. In Cards, choose a player and scan a dedicated NDEF tag with a stable serial number. Use Scan to recall the player. Direct scans don’t write to the tag.</p><h3>iPhone</h3><p>Keep the game in Safari. In Cards, choose a player and create a link. Use an NFC writer app to write that URL to a blank tag. Tap the tag and open the notification in the same browser. Home Screen apps may have separate storage.</p><h3>External RFID reader</h3><p>Use a keyboard-style USB or Bluetooth reader. Focus Card ID and scan, or enter a unique code manually. Use the same input method each time.</p><p>Use game tags only. IDs and links identify players and can be copied. They do not authenticate payments. Original game cards may lack NFC.</p>`);
+ sheet('Card guide',`<h3>Android reader app</h3><p>For ISO-DEP and MIFARE Classic cards with NFC-A, use the offline Android edition. Tap a card while the app is open to bring up the player. During a transfer, tap the recipient’s card. To link a new card, choose a player and tap again. If the ID changes each time, use a stable tag or a fixed manual code. Browser and installed Android edition save separate games.</p><h3>Android browser</h3><p>Enable NFC and open this app in Chrome. In Cards, choose a player and scan a dedicated NDEF tag with a stable serial number. Enable NFC once to keep listening while the app is visible. Direct scans don’t write to the tag.</p><h3>iPhone</h3><p>Keep the game in Safari. In Cards, choose a player and create a link. Use an NFC writer app to write that URL to a blank tag. Tap the tag and open the notification in the same browser. Home Screen apps may have separate storage.</p><h3>External RFID reader</h3><p>Use a keyboard-style USB or Bluetooth reader. Focus Card ID and scan, or enter a unique code manually. Use the same input method each time.</p><p>Use game tags only. IDs and links identify players and can be copied. They do not authenticate payments. Original game cards may lack NFC.</p>`);
 }
 function offlineText(){return ready?'Ready for offline play':'Offline files not ready · connect to finish'}
 if(native)ready=true;
@@ -361,9 +484,16 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  const {act,id}=b.dataset,p=find(id);
  if(['bank','cards','history','settings'].includes(act)){closeBox();screen=act;render();window.scrollTo(0,0)}
+ else if(act==='go'&&p)postPayment({kind:'go',from:'',to:p.id,amount:state.go,note:'',at:Date.now()});
  else if(ops[act])transact(act,p);
  else ({close:closeBox,add:()=>editPlayer(),edit:()=>editPlayer(p),player:()=>showPlayer(p),new:newGame,undo,card:()=>card(p),scan:()=>readCard(),help,install,importCards})[act]?.();
 });
 if(native)document.querySelector('.new').title='Offline Android edition';
-render();openTag();
-
+render();
+if(native)startReader();
+else if(webNfc&&navigator.permissions){
+  navigator.permissions.query({name:'nfc'}).then(permission=>{
+    if(permission.state==='granted')startReader();
+  }).catch(()=>{});
+}
+openTag();
