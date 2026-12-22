@@ -19,7 +19,7 @@ h2{border-left:9px solid var(--red);padding:10px 14px;background:linear-gradient
 .swatches b{height:64px;width:100%;background:var(--c);margin-bottom:4px}
 code{font-size:12px;letter-spacing:0;font-weight:500}
 .swatches span{font-size:11px;color:var(--muted)}
-.spec{padding:18px;margin:10px 0}
+.tile{display:flex}.spec{padding:18px;margin:10px 0}
 .spec strong{font-size:34px;font-weight:850;letter-spacing:-.04em}
 .spec h3{margin:0;font-size:22px}
 .spec small{display:block;margin-top:8px;color:var(--muted)}
@@ -56,7 +56,7 @@ footer{margin-top:26px;padding-top:18px;border-top:1px solid #bdcedd;font-size:1
 <button aria-pressed="false"><span class="symbol go"><b class="go">GO<svg viewBox="0 0 46 12"><path fill="currentColor" stroke="none" d="M0 6 13 0v3h27l6-3-3 6 3 6-6-3H13v3Z"/></svg></b></span>Pass GO</button>
 </div>
 <p class="explain" aria-live="polite">Bank → player. Use the green plus for a mortgage loan, a building sale or a card payout.</p>
-<div class="inputRow"><input aria-label="Example amount" id="demo" inputmode="decimal" value="1.5"><div class="units"><button aria-pressed="false">K</button><button aria-pressed="true">M</button></div></div>
+<div class="inputRow"><input aria-label="Example amount" id="demo" inputmode="decimal" value="1.5"><div class="units"><button data-unit="1000" aria-pressed="false">K</button><button data-unit="1000000" aria-pressed="true">M</button></div></div>
 <p id="amountOut" aria-live="polite">$1,500,000</p>
 <p>Blue marks thousands. Gold marks millions. Show the full amount before confirming. Accept $10K through $20M.</p>
 </section>
@@ -65,7 +65,7 @@ footer{margin-top:26px;padding-top:18px;border-top:1px solid #bdcedd;font-size:1
 <div class="tile" style="--color:#ec2534"><span class="tileTop"><i class="token"></i><span class="signal linked"></span></span><span class="name">Top Hat</span><strong>$15M</strong></div>
 <div class="tile" style="--color:#197ad3"><span class="tileTop"><i class="token" style="background-position:33.333% 0"></i><span class="signal"></span></span><span class="name">Race Car</span><strong>$15M</strong></div>
 </div>
-<p>Pair each name with a mover and a color stripe. The green contactless mark means a card is linked. Gray means the player can still use a card. Show the link status in words on the Cards screen.</p>
+<p>Pair each name with a mover and a color stripe. The green contactless mark means a card is linked. Gray means no card is linked yet. Show the link status in words on the Cards screen.</p>
 </section>
 <section><h2>05 &nbsp; Layout and behavior</h2>
 <div class="panel"><div class="line"><strong>Spacing</strong>8 px steps · 12 px card gaps</div><div class="line"><strong>Corners</strong>15 px cards · 24 px sheets</div><div class="line"><strong>Phone</strong>Two cards per row</div><div class="line"><strong>900 px and up</strong>Split dashboard</div></div>
